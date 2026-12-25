@@ -199,13 +199,15 @@ MODULE mod_Tnum
         !!@param: TODO
   !-------------------------------------------------------------------------------
   TYPE Tnum
-    real (kind=Rkind)              :: stepT   = ONETENTH**4
-    logical                        :: num_GG  = .FALSE.
-    logical                        :: num_g   = .FALSE.
-    logical                        :: num_x   = .FALSE.
+    logical                        :: InitTnum = .FALSE. ! To check if the initialization is already done
 
-    logical                        :: Gdiago  = .FALSE.
-    logical                        :: Gcte    = .FALSE.
+    real (kind=Rkind)              :: stepT    = ONETENTH**4
+    logical                        :: num_GG   = .FALSE.
+    logical                        :: num_g    = .FALSE.
+    logical                        :: num_x    = .FALSE.
+
+    logical                        :: Gdiago   = .FALSE.
+    logical                        :: Gcte     = .FALSE.
 
     integer                        :: NonGcteRange(2) = 0
     logical                        :: Inertia = .TRUE.
@@ -715,12 +717,22 @@ CONTAINS
       logical, parameter :: debug=.FALSE.
       !logical, parameter :: debug=.TRUE.
       !-----------------------------------------------------------
+!$OMP CRITICAL (Read_CoordType_CRIT)
       !IF (debug) THEN
         write(out_unit,*) '================================================='
         write(out_unit,*) '================================================='
         write(out_unit,*) 'BEGINNING ',name_sub
       !END IF
 
+      IF (para_Tnum%InitTnum) THEN
+        write(out_unit,*) ' ERROR in ',name_sub
+        write(out_unit,*) ' para_Tnum%InitTnum is TRUE !!!'
+        write(out_unit,*) ' The initialization is already done!'
+        write(out_unit,*) ' check your your code!'
+        write(out_unit,*) ' ERROR in ',name_sub
+        STOP 'ERROR in Read_CoordType: The initialization is already done!'
+      END IF
+      para_Tnum%InitTnum = .TRUE.
       !-------------------------------------------------------
       !     initializations
       !-------------------------------------------------------
@@ -818,14 +830,14 @@ CONTAINS
         write(out_unit,*) ' The namelist "variables" is probably absent'
         write(out_unit,*) ' check your data!'
         write(out_unit,*) ' ERROR in ',name_sub
-        STOP
+        STOP 'ERROR in Read_CoordType: End-of-file or End-of-record'
       ELSE IF (err_read > 0) THEN
         write(out_unit,*) ' ERROR in ',name_sub
         write(out_unit,*) ' Some parameter name of the namelist "variables" are probaly wrong'
         write(out_unit,*) ' check your data!'
         write(out_unit,variables)
         write(out_unit,*) ' ERROR in ',name_sub
-        STOP
+        STOP 'ERROR in Read_CoordType: ome parameter name of the namelist "variables" are probaly wrong'
       END IF
       IF (print_level > 1) write(out_unit,variables)
 
@@ -1627,7 +1639,9 @@ CONTAINS
       write(out_unit,*) '================================================='
 
       flush(out_unit)
-      END SUBROUTINE Read_CoordType
+!$OMP END CRITICAL (Read_CoordType_CRIT)
+
+    END SUBROUTINE Read_CoordType
 !===============================================================================
 
 !================================================================
@@ -1820,6 +1834,7 @@ CONTAINS
   CLASS (Tnum), intent(inout) :: Tnum1
   TYPE (Tnum),  intent(in)    :: Tnum2
 
+  Tnum1%InitTnum             = Tnum2%InitTnum
   Tnum1%stepT                = Tnum2%stepT
   Tnum1%num_GG               = Tnum2%num_GG
   Tnum1%num_g                = Tnum2%num_g
@@ -1833,7 +1848,7 @@ CONTAINS
   Tnum1%JJ                   = Tnum2%JJ
   Tnum1%WriteT               = Tnum2%WriteT
   Tnum1%With_Cart_Transfo    = Tnum2%With_Cart_Transfo
-  Tnum1%Write_QMotions        = Tnum2%Write_QMotions
+  Tnum1%Write_QMotions       = Tnum2%Write_QMotions
 
 
   Tnum1%Tana                 = Tnum2%Tana
@@ -1873,15 +1888,17 @@ CONTAINS
 
     CLASS (Tnum), intent(inout) :: para_Tnum
 
-    para_Tnum%stepT   = ONETENTH**4
-    para_Tnum%num_GG  = .FALSE.
-    para_Tnum%num_g   = .FALSE.
-    para_Tnum%num_x   = .FALSE.
+    para_Tnum%InitTnum = .FALSE.
 
-    para_Tnum%Gdiago  = .FALSE.
-    para_Tnum%Gcte    = .FALSE.
+    para_Tnum%stepT    = ONETENTH**4
+    para_Tnum%num_GG   = .FALSE.
+    para_Tnum%num_g    = .FALSE.
+    para_Tnum%num_x    = .FALSE.
+
+    para_Tnum%Gdiago   = .FALSE.
+    para_Tnum%Gcte     = .FALSE.
     para_Tnum%NonGcteRange(2) = 0
-    para_Tnum%Inertia = .TRUE.
+    para_Tnum%Inertia  = .TRUE.
 
     para_Tnum%nrho              = 2
     para_Tnum%vep_type          = -1
